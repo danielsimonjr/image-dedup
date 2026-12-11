@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
   - The `rust`, `tauri` and `python` CI jobs, and the `pip` Dependabot ecosystem.
 
 ### Changed
+- Dependabot bumps `windows` and `windows-core` together, and a cargo minor bump no longer merges by itself.
 - `windows` and `windows-core` moved from 0.62 to 0.101 (Dependabot PR 13). `windows-core` 0.101 requires every `#[implement]` type to be `Send + Sync`, so the progress sink in `src/recycle_bin.rs` keeps its state in an `Arc<Seen>` (an `AtomicBool` and a `Mutex`), not in an `Rc<Seen>` with `Cell` fields. The `IFileOperation` call sequence, the flags and the veto guard are unchanged. New Recycle Bin tests cover a path with spaces and non-ASCII characters, a path of 260 or more characters (refused, file left in place) and a locked file (error, file left in place).
 - The `imgdedup` crate moved from `cli/` to the repository root. `Cargo.toml`, `src/` and `tests/` live at the top level. The README, CLAUDE.md and the CI job use the new paths.
 
