@@ -12,3 +12,6 @@
 - [ ] Keeper rule: a group of same-size images keeps the LARGER file, so `city_backup.jpg`
       (157 KB JPEG) wins over `city_photo.png` (14 KB PNG) and the lossless copy is deleted. Decide
       whether a lossless format should win a pixel-count tie.
+- [ ] 2026-12-10 22:59 Port `src/recycle_bin.rs` to `windows` and `windows-core` 0.101 (Dependabot
+      PR 13): keep the same `IFileOperation` call sequence and flags, so the Recycle Bin call still
+      cannot delete permanently.

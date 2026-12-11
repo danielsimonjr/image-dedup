@@ -9,7 +9,9 @@ use std::io;
 use std::path::Path;
 
 #[cfg(windows)]
-use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(windows)]
+use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(windows)]
 use windows::core::{Ref, HRESULT, PCWSTR};
 #[cfg(windows)]
@@ -21,17 +23,33 @@ use windows::Win32::UI::Shell::{
 };
 
 /// What the delete sink saw for the one item.
+///
+/// `windows-core` 0.101 requires every `#[implement]` type to be `Send + Sync`, so the state lives
+/// in an atomic and a mutex, not in `Cell`s.
 #[cfg(windows)]
 #[derive(Default)]
 struct Seen {
-    vetoed: Cell<bool>,
-    post_hr: Cell<Option<i32>>,
-    post_in_bin: Cell<Option<bool>>,
+    vetoed: AtomicBool,
+    /// HRESULT of the delete and whether a new item is in the bin; `(None, None)` until
+    /// `PostDeleteItem` has run.
+    post: Mutex<(Option<i32>, Option<bool>)>,
+}
+
+#[cfg(windows)]
+impl Seen {
+    fn record_post(&self, hr: i32, in_bin: bool) {
+        // A COM callback must not panic, so a poisoned lock is read through.
+        *self.post.lock().unwrap_or_else(PoisonError::into_inner) = (Some(hr), Some(in_bin));
+    }
+
+    fn post(&self) -> (Option<i32>, Option<bool>) {
+        *self.post.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 #[cfg(windows)]
 #[windows::core::implement(IFileOperationProgressSink)]
-struct Sink(std::rc::Rc<Seen>);
+struct Sink(Arc<Seen>);
 
 #[cfg(windows)]
 #[allow(non_snake_case)]
@@ -104,7 +122,7 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
         // Windows clears TSF_DELETE_RECYCLE_IF_POSSIBLE when it cannot recycle this item and
         // would delete it permanently. A failure here cancels the delete before it starts.
         if flags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 == 0 {
-            self.0.vetoed.set(true);
+            self.0.vetoed.store(true, Ordering::SeqCst);
             return Err(E_ABORT.into());
         }
         Ok(())
@@ -116,9 +134,8 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
         hr: HRESULT,
         new: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
-        self.0.post_hr.set(Some(hr.0));
         // A recycled item has a new item in the bin; a permanently deleted one has none.
-        self.0.post_in_bin.set(Some(new.is_some()));
+        self.0.record_post(hr.0, new.is_some());
         Ok(())
     }
     fn PreNewItem(
@@ -193,7 +210,7 @@ fn recycle_com(abs: &Path) -> io::Result<()> {
         if init.is_err() {
             return Err(e("COM init", windows::core::Error::from(init)));
         }
-        let seen = std::rc::Rc::new(Seen::default());
+        let seen = Arc::new(Seen::default());
         let res = (|| {
             let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)
                 .map_err(|x| e("create IFileOperation", x))?;
@@ -205,7 +222,7 @@ fn recycle_com(abs: &Path) -> io::Result<()> {
             op.DeleteItem(&item, &sink)
                 .map_err(|x| e("queue delete", x))?;
             let performed = op.PerformOperations();
-            if seen.vetoed.get() {
+            if seen.vetoed.load(Ordering::SeqCst) {
                 return Err(io::Error::other(
                     "Windows cannot send this file to the Recycle Bin (no bin for this location, or the bin cannot take it); left in place",
                 ));
@@ -218,7 +235,7 @@ fn recycle_com(abs: &Path) -> io::Result<()> {
             {
                 return Err(io::Error::other("the Recycle Bin call was aborted"));
             }
-            match (seen.post_hr.get(), seen.post_in_bin.get()) {
+            match seen.post() {
                 (Some(hr), Some(true)) if hr >= 0 => Ok(()),
                 other => Err(io::Error::other(format!(
                     "the Recycle Bin call did not confirm a bin copy ({other:?})"
