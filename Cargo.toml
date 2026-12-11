@@ -17,7 +17,7 @@ path = "src/main.rs"
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "webp"] }
 rayon = "1.10"
-walkdir = "2.5"
+walkdir = "3.0"
 md-5 = "0.11"
 hex = "0.4"
 
