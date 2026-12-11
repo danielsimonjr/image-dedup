@@ -41,4 +41,5 @@ The package `imgdedup` has a library (`src/lib.rs`) and a binary (`src/main.rs`)
 - **`test_images/` is gitignored but tracked:** the fixture files were added with `git add -f`. Add a new fixture with `git add -f`.
 - **`Cargo.lock` is tracked:** CI runs clippy and the tests with `--locked`. Commit the lockfile with every dependency change.
 - **`windows` and `windows-core` move together:** `#[windows::core::implement]` expands to `::windows_core` paths, so `windows-core` is a direct dependency. Its version must equal the `windows-core` that `windows` uses. Dependabot ignores `windows-core`; bump the two crates together by hand.
+- **`#[implement]` types must be `Send + Sync`:** since `windows-core` 0.101 the sink state in `src/recycle_bin.rs` is an `Arc<Seen>` with an atomic and a mutex. Do not use `Rc` or `Cell` there.
 - **Never run `--apply` on a real folder in tests:** tests use `test_images/` copies and temp folders only.
