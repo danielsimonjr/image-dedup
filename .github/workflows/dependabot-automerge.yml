@@ -17,8 +17,9 @@ jobs:
         id: meta
         with:
           github-token: ${{ github.token }}
-      - name: Enable auto-merge for patch/minor
-        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+      # A cargo minor bump of a 0.x crate is a breaking change, so cargo merges by itself on a patch only.
+      - name: Enable auto-merge for a patch, or a minor outside cargo
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || (steps.meta.outputs.update-type == 'version-update:semver-minor' && steps.meta.outputs.package-ecosystem != 'cargo')
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
