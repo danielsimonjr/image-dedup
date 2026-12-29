@@ -5,7 +5,7 @@
 ## Features
 
 - **Two-pass detection:** pHash finds candidates fast. SSIM confirms them.
-- **Keeper rule:** The copy with the most pixels wins. On a tie, the larger file wins.
+- **Keeper rule:** The copy with the most pixels wins. On a tie, the larger file wins. A further tie takes the alphabetically first path.
 - **Dry run by default:** The tool writes a report and deletes nothing until you pass `--apply`.
 - **Safe deletion:** `--apply` sends copies to the Recycle Bin. The tool never deletes permanently.
 - **Configurable:** Set a minimum image size, the thresholds, flat or recursive scan, and the thread count.
@@ -66,7 +66,7 @@ The tool never follows symbolic links or junctions. It skips images that declare
 
 The report is a tab-separated file with the columns `group`, `action`, `width`, `height`, `bytes`, `ssim`, `confidence` and `path`. The `action` column holds one of these values:
 
-- `KEEP`: the tool keeps this file. It has the most pixels in its group. On a tie, the larger file wins.
+- `KEEP`: the tool keeps this file. It has the most pixels in its group. On a tie, the larger file wins. A further tie takes the alphabetically first path.
 - `DELETE`: the tool sends this file to the Recycle Bin with `--apply`.
 - `REVIEW`: the match has low confidence. The tool keeps the file unless `--include-low-confidence` is set.
 
